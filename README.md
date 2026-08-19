@@ -7,6 +7,8 @@
 
 저장소가 달라도 같은 기능이면 한 줄에 모인다. 제목 앞 `[web]`이 어느 저장소에서 온 카드인지 알려준다.
 
+판정과 반영은 GitHub Actions 위에서 **Claude Code**가 한다. 쓰려면 Claude 인증 토큰이 있어야 한다.
+
 ## 문제
 
 커밋 이력만 봐서는 지금 무슨 작업이 어디까지 갔는지 알 수가 없었다.
@@ -114,6 +116,18 @@ docs/work-tracking/
 허용 도구는 `Read,Grep,Glob,Bash`뿐이라 파일을 고칠 수 없고, 실행 후 working tree가 더러우면 잡이 실패한다.
 실행당 새 카드·triage는 각 10건까지, 잡마다 타임아웃이 걸려 있다.
 
+## 필요한 것
+
+| | |
+|---|---|
+| Claude Code | **필수.** 워크플로가 CLI를 헤드리스로 돌린다. Max/Pro 구독 또는 API 키 |
+| `CLAUDE_CODE_OAUTH_TOKEN` | 구독을 쓸 경우. 로컬에서 `claude setup-token` |
+| `PROJECTS_PAT` | Projects v2 접근용 PAT (`repo` + `project`). 없으면 이슈만 만들고 칸반은 건너뛴다 |
+| GitHub Projects | 조직 프로젝트여야 여러 저장소를 한 보드에 담을 수 있다 |
+
+Claude 없이는 동작하지 않는다. 규칙이 문서로만 있고 그 문서를 읽고 수행하는 게 Claude라서,
+빼면 남는 게 워크플로 껍데기뿐이다.
+
 ## 도입
 
 [`INSTALL.md`](INSTALL.md) 참조. `bootstrap` 잡을 돌리면 규칙 초안과 카드 초안을 이슈로 뽑아준다.
@@ -136,3 +150,9 @@ CLI를 직접 헤드리스로 돌려 이벤트 제약을 없앴다.
 
 Projects v2는 GraphQL 전용이라 기본 `GITHUB_TOKEN`으로 접근할 수 없다. `project` 스코프 PAT가 필요하고,
 없으면 칸반 단계를 건너뛰고 이슈만 다룬다.
+
+## 라이선스
+
+MIT. 가져다 쓰든 고쳐 쓰든 자유롭게 하시면 된다. 출처 표기나 연락은 필요 없다.
+
+규칙 문서를 자기 저장소 구조에 맞게 고치는 걸 전제로 만들었으니, 그대로 쓰기보다 필요한 대로 바꿔 쓰는 편이 낫다.
