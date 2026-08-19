@@ -3,15 +3,9 @@
 커밋을 작업 단위로 묶어 GitHub Issue로 만들고, Projects 칸반에 상태와 날짜를 유지한다.
 개발자는 커밋만 하면 카드·시작일·최종 커밋일·상태가 따라온다.
 
-```
-push
-  ↓
-커밋을 작업 경로로 축약 → 열린 카드의 paths 와 대조
-  ↓
-noise / 연결 / 새 카드 / 경로 흡수 / 공통코드 / 불확실
-  ↓
-Issue 갱신 + Projects Status·날짜 반영
-```
+![Projects 로드맵](docs/images/roadmap.png)
+
+저장소가 달라도 같은 기능이면 한 줄에 모인다. 제목 앞 `[web]`이 어느 저장소에서 온 카드인지 알려준다.
 
 ## 문제
 
@@ -50,6 +44,11 @@ src/contexts/admin/membership/controller/*.ts         →  src/contexts/admin/me
 
 매 실행마다 `label:work-item` 이슈를 읽어 이 마커를 복원한다. `paths`를 손으로 고치면 다음 실행부터 반영된다.
 
+![작업 카드](docs/images/work-item-issue.png)
+
+주석은 화면에 보이지 않으니 같은 값을 본문 표로도 남긴다.
+오른쪽 `First commit`·`Last commit`·`Feature`·`Target`은 Projects 필드로 함께 채워진다.
+
 **규칙은 코드가 아니라 문서다.** `docs/work-tracking/CLASSIFY_RULES.md`가 구현체고,
 워크플로의 각 잡은 Claude Code CLI에게 그 문서를 읽고 수행하라고 지시할 뿐이다.
 규칙을 바꾸려면 문서를 고친다.
@@ -87,6 +86,10 @@ src/contexts/admin/membership/controller/*.ts         →  src/contexts/admin/me
 - 카드마다 `feature`/`infra` 라벨이 붙는다. 배포·공통코드·배치 인프라는 커밋을 계속 받되 로드맵에서는 빠진다.
 - `common/i18n`처럼 커밋 대부분에 딸려오는 경로는 어느 카드도 소유하지 못하게 막았다.
   한 번 들어가면 그 카드가 무관한 커밋을 계속 흡수한다.
+
+실행 결과는 Actions 요약에 남는다. 아래는 카드 5장을 새로 만들고 기존 22장을 동기화한 seed 실행이다.
+
+![seed 실행 요약](docs/images/seed-summary.png)
 
 ## 구조
 
