@@ -102,7 +102,6 @@ src/contexts/admin/membership/controller/*.ts         →  src/contexts/admin/me
 docs/work-tracking/
   CLASSIFY_RULES.md                판정 규칙 = 실질 구현체
   AUTOMATION.md                    설정·운영
-  work-items.example.md            작업 카드 정의 예시
 ```
 
 | 잡 | 트리거 | 하는 일 |
@@ -128,11 +127,82 @@ docs/work-tracking/
 Claude 없이는 동작하지 않는다. 규칙이 문서로만 있고 그 문서를 읽고 수행하는 게 Claude라서,
 빼면 남는 게 워크플로 껍데기뿐이다.
 
+프로젝트에는 필드를 몇 개 더 만든다. 기본 템플릿(`Backlog / Ready / In Progress / In Review / Done`) 기준이다.
+
+| 필드 | 타입 | 채우는 주체 |
+|---|---|---|
+| Status에 `Triage` 옵션 추가 | — | 자동 (분류 실패 카드) |
+| `First commit` | Date | 자동 (첫 커밋일, 1회) |
+| `Last commit` | Date | 자동 (매 커밋 갱신) |
+| `Feature` · `Target` | Text | 자동 (저장소 간 그룹 축) |
+| `Start date` · `Target date` (기본 제공) | Date | 사람 |
+
+기본 제공 `Start date`/`Target date`는 프로젝트 필드가 아니라 이슈 내장 필드라
+`updateProjectV2ItemFieldValue`로 쓰이지 않는다. 그래서 별도 필드를 만든다.
+
+저장소 변수도 등록한다.
+
+| 변수 | 값 |
+|---|---|
+| `PROJECT_NUMBER` | 프로젝트 URL 끝 숫자 |
+| `PROJECT_OWNER` | (선택) 조직 프로젝트면 조직명 |
+| `WORK_ITEM_DRY_RUN` | 도입 초기에는 `true`. 자동 실행이 실제로 쓰기 전에 판정만 확인 |
+
 ## 도입
 
-[`INSTALL.md`](INSTALL.md) 참조. `bootstrap` 잡을 돌리면 규칙 초안과 카드 초안을 이슈로 뽑아준다.
+**1. 파일 복사**
 
-저장소마다 새로 써야 하는 건 규칙 1장(경로 축약)과 `work-items.md` 두 곳이고, 나머지는 그대로 쓴다.
+```
+.github/workflows/work-item.yml
+.github/actions/claude-run/action.yml
+docs/work-tracking/CLASSIFY_RULES.md
+docs/work-tracking/AUTOMATION.md
+```
+
+**2. 트리거 조정**
+
+```yaml
+push:
+  branches: [develop]   # 그 저장소의 개발 브랜치
+  paths:                # 소스가 있는 최상위 경로
+    - 'src/**'
+```
+
+`schedule`의 cron은 UTC다. `'0 0 * * 1'`이 월요일 09:00 KST.
+
+**3. 초안 뽑기** — `Actions → Run workflow → action: bootstrap`
+
+저장소를 스캔해서 규칙 1장(경로 축약) 초안과 `work-items.md` 초안을 이슈로 만들어준다.
+저장소 파일은 건드리지 않으니 내용을 보고 직접 저장한다.
+
+저장소마다 새로 써야 하는 건 이 두 곳뿐이고 나머지는 그대로 쓴다.
+경로를 자르는 기준은 "이 경로가 바뀌면 어떤 기능이 바뀐 것인가"에 답할 수 있는 깊이인가다.
+`src/`처럼 얕으면 모든 커밋이 한 카드에 몰리고, `src/domains/x/service/`처럼 깊으면 한 기능이 여러 장으로 쪼개진다.
+
+**4. 초기 등록** — `action: seed`
+
+`dry_run: true`로 먼저 돌려 만들 카드를 확인하고, 문제없으면 `false`로 다시 돌린다.
+seed는 멱등이고 동기화도 해서, 다시 돌리면 기존 카드의 날짜·라벨·칸반 필드를 현재 상태에 맞춘다.
+
+`workflow_dispatch`는 워크플로가 기본 브랜치에 있어야 UI에 나타난다.
+머지 전에 검증하려면 변수 `SEED_ON_PUSH=true`를 켜서 푸시로 실행하고, 등록이 끝나면 지운다.
+
+## 운영
+
+**triage 카드가 생겼을 때.** 카드 본문의 변경 파일 목록을 보고, 붙어야 할 작업 이슈의 마커 `paths`에
+그 경로를 추가한 뒤 triage 카드를 닫는다. 새 작업이라면 `needs-triage` 라벨만 떼고 `paths`를 채우면
+그대로 작업 카드가 된다. 한 번 처리하면 그 영역은 이후 자동으로 분류되므로 손이 갈 일이 점점 줄어든다.
+
+**일정 뷰.** Projects에서 `label:feature`로 필터하면 일정 뷰, 필터를 풀면 전체 추적 뷰가 된다.
+여러 저장소를 함께 보려면 `Feature`로 Group by 한다.
+
+**주간 점검.** `audit` 잡이 주 1회 footprint creep · 경로 중복 · 사라진 경로 · 방치 카드 ·
+쌓인 triage · 오분류 의심 · 완료 후 추가 커밋을 `work-item-audit` 라벨 이슈로 보고한다.
+보고만 하고 고치지는 않는다.
+
+**규칙을 고쳤을 때.** 변수 `WORK_ITEM_DRY_RUN=true`로 두고 `action: classify`, `dry_run: true`를 돌려
+실행 요약의 판정표를 먼저 본다. 불확실 비율이 크게 높으면 규칙보다 카드 커버리지를 먼저 의심한다.
+소유되지 않은 경로가 많으면 triage로 몰린다.
 
 ## 비용
 
