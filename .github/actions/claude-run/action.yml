@@ -1,0 +1,66 @@
+# Claude Code CLI 를 헤드리스로 실행하는 공통 스텝.
+#
+# anthropics/claude-code-action 을 쓰지 않는 이유:
+#   그 액션은 지원하는 이벤트 종류가 정해져 있어 push 에서 "Unsupported event type: push" 로 실패한다.
+#   CLI 를 직접 돌리면 이벤트 제약이 없다.
+#
+# 소스 보호는 두 겹이다.
+#   1. --disallowedTools 로 파일 쓰기 도구 차단
+#   2. 실행 후 working tree 가 더러우면 잡을 실패시킴 (권한 플래그 해석에 의존하지 않는 결정적 방어)
+
+name: claude-run
+description: Claude Code CLI 를 헤드리스로 실행하고, 저장소 파일이 변경되지 않았음을 보장한다
+
+inputs:
+  prompt:
+    description: Claude 에게 전달할 지시문
+    required: true
+  oauth_token:
+    description: CLAUDE_CODE_OAUTH_TOKEN
+    required: true
+  allowed_tools:
+    description: 허용 도구
+    required: false
+    default: Read,Grep,Glob,Bash
+  cli_version:
+    description: '@anthropic-ai/claude-code 버전 (재현성을 위해 고정)'
+    required: false
+    default: 2.1.228
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 20.19.5
+
+    - name: Claude Code CLI 설치
+      shell: bash
+      run: npm install -g @anthropic-ai/claude-code@${{ inputs.cli_version }}
+
+    - name: Claude 실행
+      shell: bash
+      env:
+        CLAUDE_CODE_OAUTH_TOKEN: ${{ inputs.oauth_token }}
+        PROMPT: ${{ inputs.prompt }}
+      run: |
+        if [ -z "$CLAUDE_CODE_OAUTH_TOKEN" ]; then
+          echo "::error::CLAUDE_CODE_OAUTH_TOKEN 이 없습니다. Settings → Secrets 에 등록하세요."
+          exit 1
+        fi
+        claude -p "$PROMPT" \
+          --permission-mode bypassPermissions \
+          --allowedTools "${{ inputs.allowed_tools }}" \
+          --disallowedTools "Edit,Write,NotebookEdit" \
+          --output-format text
+
+    - name: 저장소 파일이 변경되지 않았는지 확인
+      shell: bash
+      run: |
+        if [ -n "$(git status --porcelain)" ]; then
+          echo "::error::자동화가 저장소 파일을 변경했습니다. 이 워크플로는 소스를 건드리면 안 됩니다."
+          git status --porcelain
+          git diff | head -200
+          exit 1
+        fi
+        echo "저장소 파일 변경 없음 — 정상"
